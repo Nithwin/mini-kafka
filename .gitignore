@@ -1,0 +1,43 @@
+# Binaries and build outputs
+/mini-kafka
+/mini-kafka.exe
+bin/
+dist/
+*.exe
+*.exe?
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.cover
+coverage.txt
+coverage.html
+
+# IDE & Editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Temporary and log files
+*.log
+tmp/
+*.tmp
+
+# Application specific data / storage
+data/
+logs/
+
+# Xournal++ autosave files
+*.autosave.xopp
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db

@@ -8,7 +8,7 @@ type Queue struct {
 
 func New() *Queue {
 	return &Queue{
-		jobs: make(chan message.Message),
+		jobs: make(chan message.Message, 100),
 	}
 }
 

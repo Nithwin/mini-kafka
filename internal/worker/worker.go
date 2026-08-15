@@ -6,17 +6,10 @@ import (
 	"time"
 )
 
-func Start(Id int, jobs <-chan message.Message) {
-	for {
-		msg, ok := <-jobs
-		if !ok {
-			break
-		}
+func Start(msg message.Message) {
+	fmt.Println("Starting the ", msg.Data)
 
-		fmt.Println("Starting the ", msg.Data)
+	time.Sleep(2 * time.Second)
 
-		time.Sleep(2 * time.Second)
-
-		fmt.Println("Completed the ", msg.Data)
-	}
+	fmt.Println("Completed the ", msg.Data)
 }

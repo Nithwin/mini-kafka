@@ -1,34 +1,78 @@
 package main
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
+	"mini-kafka/internal/broker"
 	"mini-kafka/internal/message"
-	"mini-kafka/internal/queue"
-	"mini-kafka/internal/worker"
 	"net"
-	"sync"
 )
 
-func handleConnection(conn net.Conn, q *queue.Queue) {
+func handleClient(conn net.Conn, b *broker.Broker) {
 	defer conn.Close()
 
-	fmt.Println("Client Connected!")
+	decoder := json.NewDecoder(conn)
 
-	reader := bufio.NewReader(conn)
-	decoder := json.NewDecoder(reader)
 	for {
 		var msg message.Message
 
 		err := decoder.Decode(&msg)
 		if err != nil {
-			break
+			return
 		}
 
-		fmt.Println("Received: ", msg.Id, msg.Data)
+		fmt.Println("Received:", msg.Id, msg.Data)
 
-		q.Push(msg)
+		b.AddJob(msg)
+	}
+}
+
+func handleWorker(conn net.Conn, b *broker.Broker) {
+	decoder := json.NewDecoder(conn)
+	encoder := json.NewEncoder(conn)
+
+	var msg message.WorkerMessage
+	err := decoder.Decode(&msg)
+	if err != nil {
+		return
+	}
+
+	if msg.Type != message.Register {
+		return
+	}
+
+	id := b.RegisterWorker()
+
+	b.AddWorker(id, &broker.Worker{
+		Id:   id,
+		Conn: conn,
+	})
+
+	fmt.Println("Worker Registered: id=", id)
+
+	err = encoder.Encode(message.WorkerMessage{
+		Type:     message.Register,
+		WorkerId: id,
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	for {
+		var workerMsg message.WorkerMessage
+
+		err := decoder.Decode(&workerMsg)
+
+		if err != nil {
+			return
+		}
+
+		if workerMsg.Type == message.Ready {
+			b.WorkerReady(workerMsg.WorkerId)
+		}
+		if workerMsg.Type == message.Completed {
+			b.JobCompleted(workerMsg.Message.Id)
+		}
 	}
 }
 
@@ -42,26 +86,32 @@ func main() {
 
 	fmt.Println("Server is listening on port 9000")
 
-	q := queue.New()
+	b := broker.New()
 
-	var wg sync.WaitGroup
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				continue
+			}
 
-	for i := 1; i <= 3; i++ {
-		wg.Add(1)
+			go handleClient(conn, b)
+		}
+	}()
 
-		go func(Id int) {
-			wg.Done()
-			worker.Start(i, q.Jobs())
-		}(i)
-
+	workerListener, err := net.Listen("tcp", ":9001")
+	if err != nil {
+		panic(err)
 	}
-	for {
-		conn, err := listener.Accept()
 
+	fmt.Println("Worker server listening on 9001")
+
+	for {
+		conn, err := workerListener.Accept()
 		if err != nil {
 			continue
 		}
-
-		go handleConnection(conn, q)
+		go handleWorker(conn, b)
 	}
+
 }

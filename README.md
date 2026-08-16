@@ -1,5 +1,7 @@
 # Mini Kafka 🚀
 
+![Mini Kafka Header Banner](assets/mini_kafka_banner.png)
+
 [![Go Version](https://img.shields.io/badge/Go-1.18%2B-00ADD8?style=flat&logo=go)](https://golang.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -51,6 +53,8 @@ Mini Kafka operates with three primary roles communicating via custom TCP JSON p
 
 ```
 mini-kafka/
+├── assets/           # Repository graphics and architecture visual artifacts
+│   └── mini_kafka_banner.png
 ├── cmd/
 │   ├── client/       # Producer client entry point
 │   │   └── main.go
@@ -145,7 +149,7 @@ Communication occurs over TCP using JSON-serialized frames:
 
 ### Case 1: Worker Crash & Permanent Job Loss (Unchecked In-Flight Jobs)
 
-In this simulation scenario, 3 worker nodes are registered with the broker, and 10 jobs are dispatched. During processing, **Worker 2** crashes after starting **Job 2** without notifying the broker of completion.
+In this initial simulation scenario, 3 worker nodes are registered with the broker, and 10 jobs are dispatched. During processing, **Worker 2** crashes after starting **Job 2** without notifying the broker of completion.
 
 #### Worker Output Log (`cmd/worker`):
 ```text
@@ -209,20 +213,101 @@ Total completed: 9
 Worker 1 is available
 ```
 
-#### Impact & Analysis:
+#### Impact & Analysis (Before Fix):
 * **Total Jobs Submitted**: `10`
 * **Total Jobs Completed**: `9` (Jobs 1, 3, 4, 5, 6, 7, 8, 9, 10)
 * **Lost Job**: **Job 2**
-* **Root Cause**: When Worker 2 crashed, Job 2 remained in an unacknowledged / in-flight state. Without connection failure detection, timeout heartbeats, or re-queueing mechanisms, Job 2 was lost permanently.
+* **Root Cause**: When Worker 2 crashed, Job 2 remained in an unacknowledged / in-flight state. Without connection failure detection or re-queueing mechanisms, Job 2 was lost permanently.
 
-#### 📊 Comparison & Recovery Matrix
+---
 
-| Metric / Behavior | Initial Simulation (Without Fault Recovery) | Fixed Implementation (Pending Fix) |
+### Case 2: Automatic Job Re-queueing & Recovery (Fixed Implementation)
+
+With worker connection tracking enabled, the broker actively monitors TCP disconnect events. When **Worker 2** crashes after starting **Job 2**, the broker intercepts the TCP disconnect signal, logs `Worker 2 Disconnected!`, and triggers `Re-adding to Queue!`. **Job 2** is safely pushed back into the central broker queue and automatically dispatched to an available active worker (**Worker 3**).
+
+#### Worker Output Log (`cmd/worker`):
+```text
+shadow@fedora:~/Desktop/mini-kafka$ go run ./cmd/worker/
+Connected to server!
+Request Sent
+Worker id acquired id= 2
+Worker 2 is ready
+Worker Crashed!...
+```
+
+#### Broker Server Output Log (`cmd/server`):
+```text
+shadow@fedora:~/Desktop/mini-kafka$ go run ./cmd/server/
+Server is listening on port 9000
+Worker server listening on 9001
+Worker Registered: id= 1
+Worker 1 is available
+Worker Registered: id= 2
+Worker 2 is available
+Worker Registered: id= 3
+Worker 3 is available
+Received: 1 Job 1
+Received: 2 Job 2
+Worker  2  Disconnected!
+Re-adding to Queue!
+Received: 3 Job 3
+Received: 4 Job 4
+Received: 5 Job 5
+Job completed: 1
+Total completed: 1
+Worker 1 is available
+Received: 6 Job 6
+Job completed: 2
+Total completed: 2
+Worker 3 is available
+Received: 7 Job 7
+Received: 8 Job 8
+Received: 9 Job 9
+Received: 10 Job 10
+Job completed: 3
+Total completed: 3
+Worker 1 is available
+Job completed: 4
+Total completed: 4
+Worker 3 is available
+Job completed: 5
+Total completed: 5
+Worker 1 is available
+Job completed: 6
+Total completed: 6
+Worker 3 is available
+Job completed: 7
+Total completed: 7
+Worker 1 is available
+Job completed: 8
+Total completed: 8
+Worker 3 is available
+Job completed: 9
+Total completed: 9
+Worker 1 is available
+Job completed: 10
+Total completed: 10
+Worker 3 is available
+```
+
+#### Impact & Analysis (After Fix):
+* **Total Jobs Submitted**: `10`
+* **Total Jobs Completed**: `10` (Jobs 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+* **Recovered Job**: **Job 2** (Successfully re-enqueued and completed by Worker 3)
+* **Key Mechanism**: TCP connection state tracking & atomic tracker lookup on worker disconnect.
+
+---
+
+### 📊 Comparison & Recovery Matrix
+
+| Metric / Behavior | Initial Simulation (Without Disconnect Handling) | Fixed Implementation (With Automatic Re-queueing) |
 | :--- | :--- | :--- |
-| **Worker 2 Failure** | Crashes on Job 2 execution | *Pending fix update* |
-| **Broker Detection** | None (Job 2 stuck in-flight) | *Pending fix update* |
-| **Job 2 Outcome** | **Lost permanently** | *Pending fix update* |
-| **Completed Jobs Count** | 9 / 10 | *Pending fix update* |
+| **Worker 2 Status** | Crashes on Job 2 execution | Crashes on Job 2 execution |
+| **Broker Detection** | ❌ None (Job stuck in-flight) | ✅ Caught TCP Disconnect (`Worker 2 Disconnected!`) |
+| **Recovery Strategy** | ❌ None (Job lost forever) | ✅ Re-enqueued (`Re-adding to Queue!`) to central queue |
+| **Job 2 Final Status** | ❌ **Lost permanently** | ✅ **Completed successfully** (by Worker 3) |
+| **Total Completed Jobs** | `9 / 10` (10% Data Loss) | **`10 / 10` (100% Zero Data Loss)** |
+| **System Resilience** | Fragile / Manual intervention required | **Self-Healing & Fault-Tolerant** |
 
 ---
 

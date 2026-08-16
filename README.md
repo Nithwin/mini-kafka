@@ -1,15 +1,15 @@
-# Mini Kafka 🚀
+# Mini Kafka
 
 ![Mini Kafka Header Banner](assets/mini_kafka_banner.png)
 
 [![Go Version](https://img.shields.io/badge/Go-1.18%2B-00ADD8?style=flat&logo=go)](https://golang.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A lightweight, distributed TCP message queue and task broker system built in Go. **Mini Kafka** implements a decoupled producer-broker-worker architecture over TCP sockets with dynamic worker registration, readiness state management, and in-flight job tracking.
+A lightweight, distributed TCP message queue and task broker system built in Go. Mini Kafka implements a decoupled producer-broker-worker architecture over TCP sockets with dynamic worker registration, readiness state management, and in-flight job tracking.
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 Mini Kafka operates with three primary roles communicating via custom TCP JSON protocols:
 
@@ -49,7 +49,7 @@ Mini Kafka operates with three primary roles communicating via custom TCP JSON p
 
 ---
 
-## 📁 Repository Structure
+## Repository Structure
 
 ```
 mini-kafka/
@@ -77,11 +77,11 @@ mini-kafka/
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 
-* [Go 1.18+](https://go.dev/dl/) installed on your system.
+* Go 1.18+ installed on your system.
 
 ### Running Distributed Mode
 
@@ -94,7 +94,7 @@ go run cmd/server/main.go
 ```
 
 #### 2. Start Worker Node(s)
-You can spawn multiple worker instances in separate terminals to handle jobs concurrently:
+Spawn multiple worker instances in separate terminals:
 ```bash
 # Terminal 2 - Worker Node 1
 go run cmd/worker/main.go
@@ -119,7 +119,7 @@ go run main.go
 
 ---
 
-## 📡 Protocol & Wire Format
+## Protocol & Wire Format
 
 Communication occurs over TCP using JSON-serialized frames:
 
@@ -145,11 +145,11 @@ Communication occurs over TCP using JSON-serialized frames:
 
 ---
 
-## 🧪 Fault Tolerance & Crash Simulation
+## Fault Tolerance & Crash Simulation
 
 ### Case 1: Worker Crash & Permanent Job Loss (Unchecked In-Flight Jobs)
 
-In this initial simulation scenario, 3 worker nodes are registered with the broker, and 10 jobs are dispatched. During processing, **Worker 2** crashes after starting **Job 2** without notifying the broker of completion.
+In this initial simulation scenario, 3 worker nodes are registered with the broker, and 10 jobs are dispatched. During processing, Worker 2 crashes after starting Job 2 without notifying the broker of completion.
 
 #### Worker Output Log (`cmd/worker`):
 ```text
@@ -223,7 +223,7 @@ Worker 1 is available
 
 ### Case 2: Automatic Job Re-queueing & Recovery (Fixed Implementation)
 
-With worker connection tracking enabled, the broker actively monitors TCP disconnect events. When **Worker 2** crashes after starting **Job 2**, the broker intercepts the TCP disconnect signal, logs `Worker 2 Disconnected!`, and triggers `Re-adding to Queue!`. **Job 2** is safely pushed back into the central broker queue and automatically dispatched to an available active worker (**Worker 3**).
+With worker connection tracking enabled, the broker actively monitors TCP disconnect events. When Worker 2 crashes after starting Job 2, the broker intercepts the TCP disconnect signal, logs `Worker 2 Disconnected!`, and triggers `Re-adding to Queue!`. Job 2 is safely pushed back into the central broker queue and automatically dispatched to an available active worker (Worker 3).
 
 #### Worker Output Log (`cmd/worker`):
 ```text
@@ -298,20 +298,19 @@ Worker 3 is available
 
 ---
 
-### 📊 Comparison & Recovery Matrix
+### Comparison & Recovery Matrix
 
-| Metric / Behavior | Initial Simulation (Without Disconnect Handling) | Fixed Implementation (With Automatic Re-queueing) |
+| Metric / Behavior | Initial Implementation (Unchecked Disconnect) | Fixed Implementation (Automatic Re-queueing) |
 | :--- | :--- | :--- |
-| **Worker 2 Status** | Crashes on Job 2 execution | Crashes on Job 2 execution |
-| **Broker Detection** | ❌ None (Job stuck in-flight) | ✅ Caught TCP Disconnect (`Worker 2 Disconnected!`) |
-| **Recovery Strategy** | ❌ None (Job lost forever) | ✅ Re-enqueued (`Re-adding to Queue!`) to central queue |
-| **Job 2 Final Status** | ❌ **Lost permanently** | ✅ **Completed successfully** (by Worker 3) |
-| **Total Completed Jobs** | `9 / 10` (10% Data Loss) | **`10 / 10` (100% Zero Data Loss)** |
-| **System Resilience** | Fragile / Manual intervention required | **Self-Healing & Fault-Tolerant** |
+| **Worker 2 Status** | Crashed on Job 2 execution | Crashed on Job 2 execution |
+| **Broker Detection** | None (Job stuck in-flight) | Caught TCP Disconnect (`Worker 2 Disconnected!`) |
+| **Recovery Strategy** | None (Job lost permanently) | Re-enqueued (`Re-adding to Queue!`) to central queue |
+| **Job 2 Final Status** | Lost permanently | Completed successfully (by Worker 3) |
+| **Total Completed Jobs** | 9 / 10 (10% Data Loss) | 10 / 10 (100% Data Retention) |
+| **System Resilience** | Unhandled worker failures | Fault-Tolerant & Self-Healing |
 
 ---
 
-## 🛡️ License
+## License
 
 This project is licensed under the [MIT License](LICENSE).
-

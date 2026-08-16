@@ -86,7 +86,7 @@ func (b *Broker) AssignJobs() {
 			delete(b.availableWorkers, id)
 			msg := <-b.queue.Jobs()
 
-			b.tracker.Add(msg.Id, id)
+			b.tracker.Add(msg, id)
 
 			err := json.NewEncoder(worker.Conn).Encode(message.WorkerMessage{
 				Type:     message.Job,
@@ -116,4 +116,28 @@ func (b *Broker) JobCompleted(jobID int) {
 
 	fmt.Println("Job completed:", jobID)
 	fmt.Println("Total completed:", b.completedJobs)
+}
+
+// WorkerDisconnected - When the worker is disconnected this Functions remove the worker & job from tracker
+func (b *Broker) WorkerDisconnected(workerId int) {
+	b.mu.Lock()
+	// Removing Worker from availableWorkers
+	delete(b.availableWorkers, workerId)
+
+	// Removing from workers
+	delete(b.workers, workerId)
+	b.mu.Unlock()
+
+	job, ok := b.tracker.GetJobByWorkerId(workerId)
+	if !ok {
+		fmt.Println("No Jobs were found by workerId")
+		return
+	}
+
+	// Removing from the tracker
+	b.tracker.Remove(job.Message.Id)
+
+	fmt.Println("Re-adding to Queue!")
+	// Pushing again to the queue
+	b.AddJob(job.Message)
 }

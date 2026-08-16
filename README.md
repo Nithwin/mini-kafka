@@ -141,16 +141,92 @@ Communication occurs over TCP using JSON-serialized frames:
 
 ---
 
-## ⚡ Features
+## 🧪 Fault Tolerance & Crash Simulation
 
-- [x] **Decoupled Architecture**: Separate TCP interfaces for job submission and worker management.
-- [x] **Dynamic Worker Registration**: Workers automatically register and receive unique IDs.
-- [x] **State-driven Scheduling**: Jobs are dispatched only to workers in the `ready` state.
-- [x] **In-flight Tracking**: Real-time tracking of active jobs assigned to specific workers.
-- [x] **Concurrent Processing**: Supports scaling horizontally by running multiple worker processes.
+### Case 1: Worker Crash & Permanent Job Loss (Unchecked In-Flight Jobs)
+
+In this simulation scenario, 3 worker nodes are registered with the broker, and 10 jobs are dispatched. During processing, **Worker 2** crashes after starting **Job 2** without notifying the broker of completion.
+
+#### Worker Output Log (`cmd/worker`):
+```text
+shadow@fedora:~/Desktop/mini-kafka$ go run ./cmd/worker/
+Connected to server!
+Request Sent
+Worker id acquired id= 2
+Worker 2 is ready
+Starting the  Job 2
+Completed the  Job 2
+Worker Crashed!...
+```
+
+#### Broker Server Output Log (`cmd/server`):
+```text
+shadow@fedora:~/Desktop/mini-kafka$ go run ./cmd/server/
+Server is listening on port 9000
+Worker server listening on 9001
+Worker Registered: id= 1
+Worker 1 is available
+Worker Registered: id= 2
+Worker 2 is available
+Worker Registered: id= 3
+Worker 3 is available
+Received: 1 Job 1
+Received: 2 Job 2
+Received: 3 Job 3
+Received: 4 Job 4
+Received: 5 Job 5
+Received: 6 Job 6
+Received: 7 Job 7
+Received: 8 Job 8
+Received: 9 Job 9
+Received: 10 Job 10
+Job completed: 1
+Total completed: 1
+Worker 1 is available
+Job completed: 3
+Total completed: 2
+Worker 3 is available
+Job completed: 4
+Total completed: 3
+Worker 1 is available
+Job completed: 5
+Total completed: 4
+Worker 3 is available
+Job completed: 6
+Total completed: 5
+Worker 1 is available
+Job completed: 7
+Total completed: 6
+Worker 3 is available
+Job completed: 8
+Total completed: 7
+Worker 1 is available
+Job completed: 9
+Total completed: 8
+Worker 3 is available
+Job completed: 10
+Total completed: 9
+Worker 1 is available
+```
+
+#### Impact & Analysis:
+* **Total Jobs Submitted**: `10`
+* **Total Jobs Completed**: `9` (Jobs 1, 3, 4, 5, 6, 7, 8, 9, 10)
+* **Lost Job**: **Job 2**
+* **Root Cause**: When Worker 2 crashed, Job 2 remained in an unacknowledged / in-flight state. Without connection failure detection, timeout heartbeats, or re-queueing mechanisms, Job 2 was lost permanently.
+
+#### 📊 Comparison & Recovery Matrix
+
+| Metric / Behavior | Initial Simulation (Without Fault Recovery) | Fixed Implementation (Pending Fix) |
+| :--- | :--- | :--- |
+| **Worker 2 Failure** | Crashes on Job 2 execution | *Pending fix update* |
+| **Broker Detection** | None (Job 2 stuck in-flight) | *Pending fix update* |
+| **Job 2 Outcome** | **Lost permanently** | *Pending fix update* |
+| **Completed Jobs Count** | 9 / 10 | *Pending fix update* |
 
 ---
 
 ## 🛡️ License
 
 This project is licensed under the [MIT License](LICENSE).
+

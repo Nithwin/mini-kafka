@@ -12,6 +12,7 @@ func New() *Queue {
 	}
 }
 
+// Push -> Adds the Job to the Queue
 func (q *Queue) Push(msg message.Message) {
 	q.jobs <- msg
 }

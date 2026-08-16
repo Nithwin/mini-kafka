@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"mini-kafka/internal/message"
 	"net"
+	"time"
 )
 
 func main() {
@@ -20,6 +21,7 @@ func main() {
 
 	encoder := json.NewEncoder(conn)
 	for i := 1; i <= 10; i++ {
+		time.Sleep(time.Millisecond * 400)
 		msg := message.Message{
 			Id:   i,
 			Data: fmt.Sprintf("Job %d", i),

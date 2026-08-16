@@ -9,6 +9,7 @@ import (
 )
 
 func main() {
+	crashed := false
 	// Listening to the Server's Worker Port
 	conn, err := net.Dial("tcp", "localhost:9001")
 	if err != nil {
@@ -64,6 +65,12 @@ func main() {
 
 		if msg.Type != message.Job {
 			continue
+		}
+
+		if workerId == 2 && !crashed {
+			crashed = true
+			fmt.Println("Worker Crashed!...")
+			return
 		}
 
 		worker.Start(msg.Message)

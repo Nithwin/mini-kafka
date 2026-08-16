@@ -64,6 +64,9 @@ func handleWorker(conn net.Conn, b *broker.Broker) {
 		err := decoder.Decode(&workerMsg)
 
 		if err != nil {
+
+			fmt.Println("Worker ", id, " Disconnected!")
+			b.WorkerDisconnected(id)
 			return
 		}
 
